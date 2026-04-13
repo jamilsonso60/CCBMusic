@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tiles Cristão — Hinário 5 Cordas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0a0a12;
+    color: #f0f0f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  #root { width: 100%; max-width: 480px; min-height: 100vh; display: flex; flex-direction: column; align-items: center; position: relative; }
+
+  .screen { width: 100%; display: none; flex-direction: column; align-items: center; min-height: 100vh; }
+  .screen.active { display: flex; }
+
+  /* ── MENU ── */
+  .menu-header {
+    width: 100%; padding: 2rem 1rem 1.2rem;
+    background: linear-gradient(180deg, #12122a 0%, #0a0a12 100%);
+    text-align: center; border-bottom: 1px solid #222244;
+  }
+  .menu-logo { font-size: 28px; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
+  .menu-logo span { color: #7c6fe0; }
+  .menu-sub { font-size: 13px; color: #8888aa; margin-top: 4px; }
+
+  .tabs { display: flex; gap: 8px; padding: .8rem 1rem .4rem; width: 100%; }
+  .tab { flex: 1; padding: 8px 0; font-size: 13px; border: 1px solid #2a2a44; border-radius: 10px; background: transparent; color: #8888aa; cursor: pointer; transition: all .15s; }
+  .tab.on { background: #1e1e38; border-color: #4a4a80; color: #c8c8ff; font-weight: 600; }
+
+  .song-list { width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 0 1rem 2rem; }
+  .phase-hdr { font-size: 11px; font-weight: 600; color: #5555aa; letter-spacing: .1em; text-transform: uppercase; padding: .6rem 0 .2rem; }
+
+  .song-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: .7rem .9rem; background: #111122;
+    border: 1px solid #1e1e38; border-radius: 14px;
+    cursor: pointer; transition: border-color .12s, background .12s;
+  }
+  .song-row:hover { border-color: #3a3a70; background: #151530; }
+  .song-row:active { transform: scale(.98); }
+  .song-row.locked { opacity: .35; cursor: not-allowed; }
+
+  .song-dot {
+    width: 40px; height: 40px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; flex-shrink: 0;
+  }
+  .song-info { flex: 1; min-width: 0; }
+  .song-name { font-size: 13px; font-weight: 600; color: #e0e0ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song-meta { font-size: 11px; color: #5566aa; margin-top: 2px; }
+  .song-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+
+  .diff-badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+  .df { background: #0d2e1a; color: #4caa6e; border: 1px solid #1a5530; }
+  .dm { background: #2e1e00; color: #cc8833; border: 1px solid #553300; }
+  .dd { background: #2e0a0a; color: #cc4444; border: 1px solid #551515; }
+
+  .stars { font-size: 12px; color: #aa8833; }
+  .lock-icon { font-size: 14px; color: #333366; }
+
+  /* ── COUNTDOWN ── */
+  #s-cd { justify-content: center; gap: 1.5rem; background: #0a0a12; }
+  .cd-hymn { font-size: 12px; color: #5566aa; text-align: center; text-transform: uppercase; letter-spacing: .1em; }
+  .cd-name { font-size: 22px; font-weight: 700; color: #e0e0ff; text-align: center; padding: 0 2rem; line-height: 1.3; }
+  .cd-num { font-size: 96px; font-weight: 800; color: #7c6fe0; line-height: 1; }
+  .cd-tip { font-size: 13px; color: #444466; text-align: center; }
+
+  /* ── GAME ── */
+  #s-game { padding: 0; background: #0a0a12; }
+  #hud {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    padding: .55rem .9rem; background: #0d0d1e;
+    border-bottom: 1px solid #1a1a33;
+  }
+  #hud-score { font-size: 22px; font-weight: 700; color: #e0e0ff; }
+  #hud-hymn { font-size: 11px; color: #4455aa; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #hud-lives { display: flex; gap: 4px; }
+  #pause-btn { font-size: 18px; background: none; border: none; cursor: pointer; color: #4455aa; padding: 4px 8px; }
+  #pause-btn:hover { color: #8888cc; }
+
+  .prog-bar { width: 100%; height: 3px; background: #1a1a33; }
+  .prog-fill { height: 3px; background: #7c6fe0; transition: width .3s; }
+
+  #game-wrap { width: 100%; position: relative; touch-action: none; user-select: none; }
+  canvas { display: block; }
+
+  #combo-flash {
+    position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 20px; font-weight: 700; color: #fff;
+    pointer-events: none; opacity: 0;
+    text-shadow: 0 0 20px rgba(124,111,224,.8);
+    transition: opacity .25s;
+  }
+
+  /* ── RESULT ── */
+  #s-result { gap: .9rem; padding: 2rem 1.2rem; background: #0a0a12; }
+  .res-title { font-size: 26px; font-weight: 700; color: #e0e0ff; text-align: center; }
+  .res-stars { font-size: 44px; display: flex; gap: 4px; justify-content: center; }
+  .res-score { font-size: 56px; font-weight: 800; color: #7c6fe0; line-height: 1; text-align: center; }
+  .res-lbl { font-size: 13px; color: #5566aa; text-align: center; margin-top: -4px; }
+  .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin-top: .5rem; }
+  .res-card { background: #111122; border: 1px solid #1e1e38; border-radius: 12px; padding: .8rem 1rem; }
+  .res-val { font-size: 24px; font-weight: 700; color: #e0e0ff; }
+  .res-key { font-size: 12px; color: #4455aa; margin-top: 2px; }
+  .res-hymn { font-size: 13px; color: #5566aa; text-align: center; }
+
+  .btn-p {
+    width: 100%; padding: 14px; font-size: 16px; font-weight: 700;
+    background: #7c6fe0; color: #fff; border: none;
+    border-radius: 14px; cursor: pointer; margin-top: .5rem;
+    transition: background .15s, transform .1s;
+  }
+  .btn-p:hover { background: #9080f0; }
+  .btn-p:active { transform: scale(.97); }
+  .btn-s {
+    width: 100%; padding: 12px; font-size: 14px;
+    background: transparent; color: #8888cc;
+    border: 1px solid #2a2a50; border-radius: 14px; cursor: pointer;
+    transition: border-color .15s;
+  }
+  .btn-s:hover { border-color: #4a4a80; color: #c0c0ff; }
+
+  /* ── PAUSE OVERLAY ── */
+  #pause-overlay {
+    display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(10,10,18,.85);
+    flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+    z-index: 10;
+  }
+  #pause-overlay.show { display: flex; }
+  .pause-title { font-size: 28px; font-weight: 700; color: #e0e0ff; }
+  .pause-sub { font-size: 14px; color: #5566aa; }
+  .pause-btn-r { padding: 12px 32px; font-size: 15px; font-weight: 600; background: #7c6fe0; color: #fff; border: none; border-radius: 12px; cursor: pointer; }
+  .pause-btn-m { padding: 10px 32px; font-size: 14px; background: transparent; color: #8888cc; border: 1px solid #2a2a50; border-radius: 12px; cursor: pointer; margin-top: .25rem; }
+</style>
+</head>
+<body>
+<div id="root">
+
+  <!-- MENU -->
+  <div id="s-menu" class="screen active">
+    <div class="menu-header">
+      <div class="menu-logo">Tiles <span>Cristão</span></div>
+      <div class="menu-sub">Hinário 5 Cordas · Toque no ritmo da fé</div>
+    </div>
+    <div class="tabs">
+      <button class="tab on" onclick="setTab('fases',this)">Fases</button>
+      <button class="tab" onclick="setTab('todos',this)">Todos</button>
+      <button class="tab" onclick="setTab('coros',this)">Coros</button>
+    </div>
+    <div class="song-list" id="song-list"></div>
+  </div>
+
+  <!-- COUNTDOWN -->
+  <div id="s-cd" class="screen">
+    <div class="cd-hymn" id="cd-hymn"></div>
+    <div class="cd-name" id="cd-name"></div>
+    <div class="cd-num" id="cd-num">3</div>
+    <div class="cd-tip">Toque nas colunas no ritmo!</div>
+  </div>
+
+  <!-- GAME -->
+  <div id="s-game" class="screen">
+    <div id="hud">
+      <div>
+        <div id="hud-score">0</div>
+        <div id="hud-hymn"></div>
+      </div>
+      <div id="hud-lives"></div>
+      <button id="pause-btn" onclick="pauseToggle()">II</button>
+    </div>
+    <div class="prog-bar"><div class="prog-fill" id="prog" style="width:0%"></div></div>
+    <div id="game-wrap">
+      <canvas id="gc"></canvas>
+      <div id="combo-flash"></div>
+      <div id="pause-overlay">
+        <div class="pause-title">Pausado</div>
+        <div class="pause-sub" id="pause-hymn-name"></div>
+        <button class="pause-btn-r" onclick="pauseToggle()">▶ Continuar</button>
+        <button class="pause-btn-m" onclick="goMenu()">Escolher música</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="s-result" class="screen">
+    <div class="res-title" id="r-title">Incrível!</div>
+    <div class="res-stars" id="r-stars"></div>
+    <div class="res-score" id="r-score">0</div>
+    <div class="res-lbl">pontos</div>
+    <div class="res-hymn" id="r-hymn"></div>
+    <div class="res-grid">
+      <div class="res-card"><div class="res-val" id="r-perf">0</div><div class="res-key">Perfeito</div></div>
+      <div class="res-card"><div class="res-val" id="r-good">0</div><div class="res-key">Bom</div></div>
+      <div class="res-card"><div class="res-val" id="r-miss">0</div><div class="res-key">Errou</div></div>
+      <div class="res-card"><div class="res-val" id="r-combo">0</div><div class="res-key">Combo máx.</div></div>
+    </div>
+    <button class="btn-p" onclick="playAgain()">Jogar novamente</button>
+    <button class="btn-s" onclick="goMenu()">Escolher música</button>
+  </div>
+
+</div>
+<script>
+const SONGS = [
+  {id:'h1',  num:1,   name:'Cristo, meu Mestre',           autor:'Leila Naylor Morris',       bpm:61,  comp:'4/4', fase:1, diff:'f', bg:'#1a1040', fg:'#a090ff'},
+  {id:'h2',  num:2,   name:'De Deus tu és eleita',          autor:'Samuel S. Wesley',          bpm:70,  comp:'4/4', fase:1, diff:'f', bg:'#0d2030', fg:'#60b8e0'},
+  {id:'h5',  num:5,   name:'A Rocha celestial',             autor:'Leila Naylor Morris',       bpm:88,  comp:'4/4', fase:2, diff:'m', bg:'#2a1500', fg:'#e0a040'},
+  {id:'h13', num:13,  name:'Confiemos em Deus',             autor:'Stephen Towne Beset',       bpm:78,  comp:'4/4', fase:1, diff:'f', bg:'#0d2030', fg:'#60b8e0'},
+  {id:'h20', num:20,  name:'Teu Espírito derrama',          autor:'Charles G. Fillmore',       bpm:76,  comp:'4/4', fase:1, diff:'f', bg:'#0d2a1a', fg:'#50cc88'},
+  {id:'h34', num:34,  name:'O Mestre que desceu dos céus',  autor:'William V. Wallace',        bpm:55,  comp:'4/4', fase:1, diff:'f', bg:'#1a1040', fg:'#a090ff'},
+  {id:'h39', num:39,  name:'Eu desejo, Senhor',             autor:'David Bink Towner',         bpm:66,  comp:'3/4', fase:1, diff:'f', bg:'#0d2030', fg:'#60b8e0'},
+  {id:'h54', num:54,  name:'Um tesouro glorioso achei',     autor:'Leila Naylor Morris',       bpm:66,  comp:'4/4', fase:1, diff:'f', bg:'#0d2a1a', fg:'#50cc88'},
+  {id:'h60', num:60,  name:'Oh! Vem a Jesus',               autor:'James Milton Black',        bpm:77,  comp:'4/4', fase:2, diff:'m', bg:'#2a1500', fg:'#e0a040'},
+  {id:'h83', num:83,  name:'Vinde às bodas',                autor:'Henry Batcheigh',           bpm:100, comp:'4/4', fase:2, diff:'m', bg:'#2a0d0d', fg:'#e06060'},
+  {id:'h96', num:96,  name:'Vinde, adoremos a Deus',        autor:'Félix De Giardini',         bpm:85,  comp:'4/4', fase:2, diff:'m', bg:'#2a1500', fg:'#e0a040'},
+  {id:'h123',num:123, name:'Ó Jesus, és meu Guardião',      autor:'Louis Moreau Gottschalk',   bpm:74,  comp:'4/4', fase:1, diff:'f', bg:'#1a1040', fg:'#a090ff'},
+  {id:'h152',num:152, name:'Venho à casa do Senhor',        autor:'Bertha Delevan Hafner',     bpm:80,  comp:'3/4', fase:2, diff:'m', bg:'#0d2a1a', fg:'#50cc88'},
+  {id:'h177',num:177, name:'Eu necessito achegar-me',       autor:'James McGranahan',          bpm:45,  comp:'6/8', fase:1, diff:'f', bg:'#0d2030', fg:'#60b8e0'},
+  {id:'h211',num:211, name:'O Senhor Jesus passava',        autor:'Joseph Penn Holbrook',      bpm:70,  comp:'4/4', fase:1, diff:'f', bg:'#1a1040', fg:'#a090ff'},
+  {id:'h238',num:238, name:'Teu servo ouve; fala, Senhor',  autor:'Albert Simpson Reitz',      bpm:114, comp:'4/4', fase:3, diff:'d', bg:'#2a0d0d', fg:'#e06060'},
+  {id:'h272',num:272, name:'Louvarei ao bom Jesus',         autor:'Howard E. Smith',           bpm:46,  comp:'6/8', fase:1, diff:'f', bg:'#0d2a1a', fg:'#50cc88'},
+  {id:'h276',num:276, name:'Ó Senhor de glória',            autor:'Herbert H. Brooks',         bpm:60,  comp:'4/4', fase:1, diff:'f', bg:'#0d2030', fg:'#60b8e0'},
+  {id:'h359',num:359, name:'Ó irmãos, de Deus diletos',    autor:'James McGranahan',          bpm:63,  comp:'4/4', fase:1, diff:'f', bg:'#1a1040', fg:'#a090ff'},
+  {id:'h365',num:365, name:'Contrito, venho a Ti',          autor:'Robert Lowry',              bpm:63,  comp:'4/4', fase:1, diff:'f', bg:'#0d2a1a', fg:'#50cc88'},
+  {id:'h406',num:406, name:'A voz de Cristo te convida',   autor:'William V. DeMerceus',      bpm:75,  comp:'4/4', fase:2, diff:'m', bg:'#2a1500', fg:'#e0a040'},
+  {id:'h454',num:454, name:'Cidadão dos céus',              autor:'Lowell Mason',              bpm:96,  comp:'4/4', fase:2, diff:'m', bg:'#2a0d0d', fg:'#e06060'},
+  {id:'h460',num:460, name:'Vamos todos juntos cantar',     autor:'H. Dudley Clarke',          bpm:84,  comp:'4/4', fase:2, diff:'m', bg:'#2a1500', fg:'#e0a040'},
+  {id:'h474',num:474, name:'Oh! Glória! Bendito é o Senhor',autor:'Lena Sage Jones',          bpm:85,  comp:'4/4', fase:2, diff:'m', bg:'#2a0d0d', fg:'#e06060'},
+  {id:'c1',  num:'C1',name:'Aleluia! Aleluia!',             autor:'Coro',                      bpm:70,  comp:'4/4', fase:3, diff:'d', bg:'#2a0d0d', fg:'#e06060', coro:true},
+  {id:'c2',  num:'C2',name:'Toda a glória a Jesus',         autor:'Coro',                      bpm:53,  comp:'2/4', fase:2, diff:'m', bg:'#2a1500', fg:'#e0a040', coro:true},
+  {id:'c3',  num:'C3',name:'Ação de graças darei',          autor:'Coro — Aqua Williams',      bpm:72,  comp:'4/4', fase:2, diff:'m', bg:'#0d2a1a', fg:'#50cc88', coro:true},
+  {id:'c4',  num:'C4',name:'Glória, glória nas alturas!',  autor:'Coro — G.F. Root',          bpm:77,  comp:'4/4', fase:2, diff:'m', bg:'#2a1500', fg:'#e0a040', coro:true},
+  {id:'c5',  num:'C5',name:'Majestoso é Cristo Jesus!',    autor:'Coro — Alexandre Herrmann', bpm:66,  comp:'4/4', fase:2, diff:'m', bg:'#0d2a1a', fg:'#50cc88', coro:true},
+  {id:'c6',  num:'C6',name:'A Jesus eu cantarei louvor',   autor:'Coro',                      bpm:63,  comp:'4/4', fase:1, diff:'f', bg:'#1a1040', fg:'#a090ff', coro:true},
+];
+
+let unlockedPhase = 1;
+let scoreMap = {};
+let currentTab = 'fases';
+let selSong = null;
+
+function diffLabel(d){ return d==='f'?'Fácil':d==='m'?'Médio':'Difícil'; }
+function diffCls(d){ return d==='f'?'df':d==='m'?'dm':'dd'; }
+
+function setTab(t, el){
+  currentTab = t;
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  el.classList.add('on');
+  renderList();
+}
+
+function renderList(){
+  const el = document.getElementById('song-list');
+  el.innerHTML = '';
+  let songs = SONGS.filter(s => {
+    if(currentTab === 'coros') return s.coro;
+    if(currentTab === 'fases') return !s.coro;
+    return !s.coro;
+  });
+  let lastPhase = 0;
+  songs.forEach(s => {
+    const locked = s.fase > unlockedPhase;
+    if(currentTab === 'fases' && s.fase !== lastPhase){
+      lastPhase = s.fase;
+      const ph = document.createElement('div');
+      ph.className = 'phase-hdr';
+      ph.textContent = 'Fase ' + s.fase + ' — ' + ['','Iniciante','Intermediário','Avançado'][s.fase];
+      el.appendChild(ph);
+    }
+    const stars = scoreMap[s.id] || 0;
+    const starStr = [1,2,3].map(i => i <= stars ? '★' : '☆').join('');
+    const row = document.createElement('div');
+    row.className = 'song-row' + (locked ? ' locked' : '');
+    row.innerHTML = `
+      <div class="song-dot" style="background:${s.bg};color:${s.fg}">${typeof s.num === 'number' ? s.num : '♪'}</div>
+      <div class="song-info">
+        <div class="song-name">${s.name}</div>
+        <div class="song-meta">${s.autor} · ♩=${s.bpm} · ${s.comp}</div>
+      </div>
+      <div class="song-right">
+        <span class="diff-badge ${diffCls(s.diff)}">${diffLabel(s.diff)}</span>
+        <span class="stars">${starStr}</span>
+        ${locked ? '<span class="lock-icon">🔒</span>' : ''}
+      </div>`;
+    if(!locked) row.onclick = () => startCD(s);
+    el.appendChild(row);
+  });
+}
+renderList();
+
+function startCD(song){
+  selSong = song;
+  show('cd');
+  document.getElementById('cd-hymn').textContent = song.coro ? 'Coro' : 'Hino ' + song.num;
+  document.getElementById('cd-name').textContent = song.name;
+  let n = 3;
+  document.getElementById('cd-num').textContent = n;
+  const iv = setInterval(() => {
+    n--;
+    if(n <= 0){ clearInterval(iv); startGame(); }
+    else document.getElementById('cd-num').textContent = n;
+  }, 800);
+}
+
+// ── GAME ENGINE ───────────────────────────────────────────────────────────────
+let C, ctx, GW, GH, RAF;
+let running, paused, startT;
+let score, lives, combo, maxCombo, perfect, good, miss;
+let notePool, active, parts;
+
+const COLS = 4;
+const HZ = 0.82;
+const PW = 110, GD = 230;
+
+const LANE_COLORS = ['#5588ee','#44cc88','#ee7744','#cc8822'];
+const LANE_DARK   = ['#2244aa','#228855','#aa4422','#885500'];
+const LANE_LITE   = ['#99bbff','#88ffcc','#ffbb88','#ffcc66'];
+
+function genNotes(bpm, diff, comp){
+  const beat = 60000 / bpm;
+  const count = diff==='f' ? 42 : diff==='m' ? 65 : 92;
+  const pats = {
+    f: [[0],[1],[2],[3],[0,2],[1,3]],
+    m: [[0],[1],[2],[3],[0,2],[1,3],[0,1],[2,3],[0,3],[1,2]],
+    d: [[0],[1],[2],[3],[0,2],[1,3],[0,1],[2,3],[0,1,3],[1,2,3],[0,2,3],[0,1,2,3]]
+  }[diff];
+  const sub = diff==='f' ? 2 : diff==='m' ? 1.5 : 1;
+  const triplet = comp==='3/4' || comp==='6/8';
+  const arr = [];
+  let t = 1800;
+  for(let i = 0; i < count; i++){
+    const p = pats[Math.floor(Math.random() * pats.length)];
+    p.forEach(lane => arr.push({time:t, lane, hit:false, missed:false, id:Math.random(), hitTime:0}));
+    const base = triplet ? beat * (sub * 0.9) : beat * sub;
+    t += base * (0.82 + Math.random() * 0.36);
+  }
+  return arr.sort((a,b) => a.time - b.time);
+}
+
+function startGame(){
+  show('game');
+  C = document.getElementById('gc');
+  ctx = C.getContext('2d');
+  const wrap = document.getElementById('game-wrap');
+  GW = Math.min(480, wrap.clientWidth || 380);
+  GH = Math.round(GW * 1.6);
+  C.width = GW; C.height = GH;
+  wrap.style.height = GH + 'px';
+
+  score=0; lives=3; combo=0; maxCombo=0; perfect=0; good=0; miss=0;
+  notePool = genNotes(selSong.bpm, selSong.diff, selSong.comp);
+  active = []; parts = [];
+  running = true; paused = false;
+  startT = performance.now();
+  document.getElementById('hud-score').textContent = '0';
+  document.getElementById('hud-hymn').textContent = selSong.name;
+  document.getElementById('pause-btn').textContent = 'II';
+  document.getElementById('pause-overlay').classList.remove('show');
+  document.getElementById('pause-hymn-name').textContent = selSong.name;
+  renderLives();
+  C.addEventListener('touchstart', onT, {passive: true});
+  C.addEventListener('mousedown', onM);
+  RAF = requestAnimationFrame(loop);
+}
+
+function renderLives(){
+  document.getElementById('hud-lives').innerHTML =
+    [1,2,3].map(i => `<span style="font-size:16px;color:${i<=lives?'#cc4466':'#2a2a44'}">${i<=lives?'♥':'♡'}</span>`).join('');
+}
+
+function loop(ts){
+  if(!running) return;
+  if(paused){ RAF = requestAnimationFrame(loop); return; }
+  const el = ts - startT;
+  const fallDur = selSong.diff==='f' ? 2900 : selSong.diff==='m' ? 2200 : 1650;
+  const tileW = GW / COLS;
+  const tileH = tileW * 1.3;
+  const hitY = GH * HZ;
+
+  ctx.clearRect(0, 0, GW, GH);
+
+  // Lane backgrounds
+  for(let c = 0; c < COLS; c++){
+    ctx.fillStyle = c % 2 === 0 ? '#0d0d1e' : '#111126';
+    ctx.fillRect(c * tileW, 0, tileW, GH);
+  }
+
+  // Lane separators
+  ctx.strokeStyle = '#1a1a33';
+  ctx.lineWidth = 1;
+  for(let c = 1; c < COLS; c++){
+    ctx.beginPath(); ctx.moveTo(c*tileW, 0); ctx.lineTo(c*tileW, GH); ctx.stroke();
+  }
+
+  // Hit zone
+  ctx.fillStyle = '#1e1e3a';
+  ctx.fillRect(0, hitY, GW, 4);
+  for(let c = 0; c < COLS; c++){
+    ctx.fillStyle = LANE_COLORS[c] + '22';
+    ctx.fillRect(c*tileW+2, hitY-20, tileW-4, 24);
+  }
+
+  // Spawn notes
+  while(notePool.length && notePool[0].time <= el + fallDur){
+    active.push({...notePool.shift()});
+  }
+
+  // Draw & update
+  active = active.filter(n => {
+    const progress = (el - n.time + fallDur) / fallDur;
+    const y = progress * (hitY + tileH) - tileH;
+    const x = n.lane * tileW;
+
+    if(!n.hit && !n.missed && y > hitY + tileH * 0.55){
+      n.missed = true; miss++; combo = 0; lives--;
+      renderLives();
+      if(lives <= 0){ endGame(); return false; }
+    }
+    if(!n.missed){
+      const col = LANE_COLORS[n.lane];
+      const drk = LANE_DARK[n.lane];
+      const lit = LANE_LITE[n.lane];
+      // tile body
+      rr(ctx, x+2, y, tileW-4, tileH-5, 8, n.hit ? drk : col);
+      // top shine
+      if(!n.hit){
+        rr(ctx, x+4, y+3, tileW-8, 10, 5, lit + '55');
+        // bottom shadow
+        rr(ctx, x+2, y+tileH-12, tileW-4, 8, 4, '#00000033');
+      }
+    }
+    return !n.missed && !(n.hit && el - n.hitTime > 380);
+  });
+
+  // Particles
+  parts = parts.filter(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.life -= 0.05;
+    if(p.life <= 0) return false;
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+    return true;
+  });
+
+  // Progress bar
+  const total = selSong.diff==='f' ? 42 : selSong.diff==='m' ? 65 : 92;
+  const done = total - notePool.length - active.length;
+  document.getElementById('prog').style.width = Math.min(100, Math.max(0, (done/total)*100)) + '%';
+
+  if(notePool.length === 0 && active.length === 0){ endGame(); return; }
+  RAF = requestAnimationFrame(loop);
+}
+
+function rr(ctx, x, y, w, h, r, col){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y); ctx.arcTo(x+w, y, x+w, y+r, r);
+  ctx.lineTo(x+w, y+h-r); ctx.arcTo(x+w, y+h, x+w-r, y+h, r);
+  ctx.lineTo(x+r, y+h); ctx.arcTo(x, y+h, x, y+h-r, r);
+  ctx.lineTo(x, y+r); ctx.arcTo(x, y, x+r, y, r);
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+}
+
+function hitLane(cx, cy){
+  if(!running || paused) return;
+  const rect = C.getBoundingClientRect();
+  const x = cx - rect.left;
+  const lane = Math.min(3, Math.max(0, Math.floor(x / (GW/COLS))));
+  const el = performance.now() - startT;
+  let best = null, bd = Infinity;
+  active.forEach(n => {
+    if(n.hit || n.missed || n.lane !== lane) return;
+    const d = Math.abs(el - n.time);
+    if(d < bd && d < GD){ best = n; bd = d; }
+  });
+  if(best){
+    best.hit = true; best.hitTime = el;
+    let pts = 0, lbl = '';
+    if(bd < PW){ pts = 100; perfect++; lbl = 'Perfeito!'; }
+    else { pts = 50; good++; lbl = 'Bom'; }
+    combo++; if(combo > maxCombo) maxCombo = combo;
+    const mult = Math.min(4, 1 + Math.floor(combo/10));
+    score += pts * mult;
+    document.getElementById('hud-score').textContent = score.toLocaleString('pt-BR');
+    spawnParts(best.lane*(GW/COLS)+(GW/COLS)/2, GH*HZ, LANE_COLORS[best.lane]);
+    if(combo > 0 && combo % 10 === 0) showFlash(combo + 'x Combo!');
+    else if(bd < PW) showFlash('Perfeito!');
+  }
+}
+
+function spawnParts(x, y, col){
+  for(let i = 0; i < 10; i++){
+    const a = Math.random()*Math.PI*2, s = 2+Math.random()*5;
+    parts.push({x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s-3, r:3+Math.random()*4, color:col, life:1});
+  }
+}
+
+let flashTO;
+function showFlash(txt){
+  const f = document.getElementById('combo-flash');
+  f.textContent = txt; f.style.opacity = '1';
+  clearTimeout(flashTO);
+  flashTO = setTimeout(() => f.style.opacity = '0', 700);
+}
+
+function onT(e){ Array.from(e.changedTouches).forEach(t => hitLane(t.clientX, t.clientY)); }
+function onM(e){ hitLane(e.clientX, e.clientY); }
+
+function pauseToggle(){
+  paused = !paused;
+  document.getElementById('pause-btn').textContent = paused ? '▶' : 'II';
+  document.getElementById('pause-overlay').classList.toggle('show', paused);
+}
+
+function endGame(){
+  running = false; cancelAnimationFrame(RAF);
+  C.removeEventListener('touchstart', onT);
+  C.removeEventListener('mousedown', onM);
+  const tot = perfect + good + miss;
+  const acc = tot > 0 ? (perfect + good*0.5) / tot : 0;
+  const stars = acc >= .95 ? 3 : acc >= .75 ? 2 : acc >= .5 ? 1 : 0;
+  if(!scoreMap[selSong.id] || stars > scoreMap[selSong.id]) scoreMap[selSong.id] = stars;
+  if(stars >= 1){
+    const idx = SONGS.findIndex(s => s.id === selSong.id);
+    if(idx < SONGS.length-1) unlockedPhase = Math.max(unlockedPhase, SONGS[idx+1].fase);
+  }
+  const titles = ['Continue tentando!', 'Quase lá!', 'Muito bem!', 'Incrível! Glória a Deus!'];
+  document.getElementById('r-title').textContent = titles[stars];
+  document.getElementById('r-stars').innerHTML = [1,2,3].map(i=>`<span>${i<=stars?'★':'☆'}</span>`).join('');
+  document.getElementById('r-score').textContent = score.toLocaleString('pt-BR');
+  document.getElementById('r-hymn').textContent = selSong.name + ' · Hino ' + selSong.num;
+  document.getElementById('r-perf').textContent = perfect;
+  document.getElementById('r-good').textContent = good;
+  document.getElementById('r-miss').textContent = miss;
+  document.getElementById('r-combo').textContent = maxCombo;
+  show('result');
+}
+
+function playAgain(){ startCD(selSong); }
+function goMenu(){ renderList(); show('menu'); }
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('s-'+id).classList.add('active');
+}
+</script>
+</body>
+</html>
